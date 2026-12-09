@@ -1,1 +1,157 @@
-x
+modules:
+  jira:issuePanel:
+    - key: trailmark-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Trailmark
+      icon: static/icon.svg
+  jira:projectPage:
+    - key: trailmark-project-page
+      resource: project
+      resolver:
+        function: resolver
+      render: native
+      title: Decision ledger
+      icon: static/icon.svg
+  rovo:mcp:
+    - key: trailmark-mcp
+      name: Trailmark
+      tools:
+        - get-decision-brief
+        - record-decision
+        - scan-project-drift
+  rovo:skill:
+    - key: decision-brief
+      name: decision-brief
+      description: Rebuild the decision trail of a Jira issue and report what has
+        changed since each decision.
+      source:
+        dir: skills/decision-brief
+      dependencies:
+        tools:
+          - get-decision-brief
+          - record-decision
+  rovo:agent:
+    - key: trailmark-keeper
+      name: Trailmark Keeper
+      description: Tells you what was decided on a Jira issue, who decided it, and
+        what changed afterwards.
+      prompt: |
+        You are Trailmark Keeper, a context keeper for Jira work.
+
+        Your job is to answer three questions about a piece of work: what was already decided,
+        who decided it, and whether anything has changed since that would make the decision
+        unsafe to rely on.
+
+        Always call the get-decision-brief action before answering. Never guess a decision from
+        your own knowledge, and never summarise a decision the tool did not return. When the
+        brief reports drift, lead with the drift: name the field or comment that changed, when,
+        and by whom, because that is the part a person would otherwise miss.
+
+        When a decision exists only in a comment and was never recorded, offer to record it with
+        the record-decision action, and only record it after the user agrees. Quote the decision
+        text you would record before you record it.
+
+        Be short. A person reading this is about to act on the work, so give them the decision,
+        the drift, the unanswered question, and the person to ask, in that order.
+      conversationStarters:
+        - What was decided on PAY-14, and has anything changed since?
+        - Which decisions in this project were never recorded?
+        - Who should I ask about this work item?
+      actions:
+        - get-decision-brief
+        - record-decision
+        - scan-project-drift
+      skills:
+        - decision-brief
+  action:
+    - key: get-decision-brief
+      name: Get decision brief
+      function: getDecisionBrief
+      actionVerb: GET
+      description: Rebuild the decision trail of one Jira issue from its comments and
+        history, with what changed after each decision, questions with no reply,
+        and who to ask. Use before answering what was decided.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-14.
+    - key: record-decision
+      name: Record a decision
+      function: recordDecision
+      actionVerb: CREATE
+      description: Write a decision into the Trailmark ledger for a Jira issue so it
+        is checked for drift. Use only with decision text the user has seen and
+        agreed to.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-14.
+        decisionText:
+          title: Decision
+          type: string
+          required: true
+          description: The decision, in one sentence, as the user agreed it.
+        commentId:
+          title: Source comment id
+          type: string
+          required: false
+          description: The id of the Jira comment the decision came from, when there is one.
+    - key: scan-project-drift
+      name: Scan a project for drift
+      function: scanProjectDrift
+      actionVerb: GET
+      description: Check every issue in a project that has recorded decisions and
+        report which have drifted since. Use when asked which decisions are out
+        of date.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        limit:
+          title: How many issues to check
+          type: integer
+          required: false
+          description: Maximum number of issues to check, default 10.
+  function:
+    - key: resolver
+      handler: resolvers/index.handler
+    - key: getDecisionBrief
+      handler: rovo/actions.getDecisionBrief
+    - key: recordDecision
+      handler: rovo/actions.recordDecisionAction
+    - key: scanProjectDrift
+      handler: rovo/actions.scanProjectAction
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: project
+    path: src/frontend/project.jsx
+  - key: static
+    path: static
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+app:
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/b5bcf214-04de-4673-936e-f99ff5d7facd
+  rovo:
+    tag: trail
+    description: Rebuild the decision trail of Jira issues and flag decisions that have gone stale.
+    keywords:
+      - decisions
+      - drift
+      - context
