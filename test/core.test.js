@@ -9,6 +9,7 @@ import {
   detectEditedDecisions,
   detectUnansweredQuestions,
   rankPeople,
+  isAppComment,
 } from '../src/core/detect.js';
 import { buildBrief, verdict } from '../src/core/brief.js';
 import { briefToMarkdown } from '../src/core/markdown.js';
@@ -205,4 +206,65 @@ test('briefToMarkdown renders every section it is given', () => {
   assert.match(md, /Decision trail \(1\)/);
   assert.match(md, /Questions with no reply/);
   assert.match(md, /Who to ask/);
+});
+
+test('isAppComment recognises the comments Trailmark writes itself', () => {
+  assert.equal(isAppComment('_Posted by Trailmark. This copy stays on the issue._'), true);
+  assert.equal(isAppComment('Trailmark recorded this on 2026-12-08:\n\n_Recorded by Trailmark. This copy stays on the issue._'), true);
+  assert.equal(isAppComment('We decided to ship the spec.'), false);
+  assert.equal(isAppComment(''), false);
+});
+
+test('detectDecisions ignores the copy Trailmark posts when it records a decision', () => {
+  const comments = [
+    comment('1', 'u1', 'Ahmed', '2026-12-13T10:00:00Z', 'We decided the retention window stays at 90 days for the first release.'),
+    comment(
+      '2',
+      'u1',
+      'Ahmed',
+      '2026-12-13T10:01:00Z',
+      'Trailmark recorded this on 2026-12-13 (from an earlier comment on this issue):\n\n> We decided the retention window stays at 90 days for the first release.\n\n_Posted by Trailmark. This copy stays on the issue even if the app is removed._'
+    ),
+  ];
+  const found = detectDecisions(comments);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].commentId, '1');
+});
+
+test('recording a decision does not report the app copy as unrecorded', () => {
+  const source = 'We decided the retention window stays at 90 days for the first release.';
+  const comments = [
+    comment('1', 'u1', 'Ahmed', '2026-12-13T10:00:00Z', source),
+    comment(
+      '2',
+      'u1',
+      'Ahmed',
+      '2026-12-13T10:01:00Z',
+      'Trailmark recorded this on 2026-12-13 (from an earlier comment on this issue):\n\n> ' + source + '\n\n_Posted by Trailmark. This copy stays on the issue even if the app is removed._'
+    ),
+  ];
+  const recorded = [{ id: 'd1', text: source, author: 'Ahmed', created: '2026-12-13T10:00:00Z', recordedAt: '2026-12-13T10:01:00Z', sourceCommentId: '1', sourceHash: hashText(source) }];
+  const issue = { key: 'SAM1-10', fields: { summary: 'Docs', status: { name: 'In Review' }, updated: '2026-12-13T10:01:00Z' } };
+  const brief = buildBrief({ issue, comments, changelog: [], recorded, now: '2026-12-13T10:02:00Z' });
+  assert.equal(brief.stats.unrecorded, 0);
+  assert.equal(brief.stats.decisions, 1);
+  assert.equal(brief.stats.drift, 0);
+  assert.equal(brief.stats.health, 'clear');
+  assert.match(verdict(brief), /^Decision trail is consistent/);
+});
+
+test('detectUnansweredQuestions ignores questions inside a posted brief', () => {
+  const comments = [
+    comment('1', 'u1', 'Ahmed', '2026-12-13T10:00:00Z', 'Do the manuals need an Arabic translation for the first release?'),
+    comment(
+      '2',
+      'u1',
+      'Ahmed',
+      '2026-12-13T10:01:00Z',
+      'h4. Questions with no reply\n* Ahmed, waiting 1 day(s): Do the manuals need an Arabic translation?\n\n_Posted by Trailmark. This brief is the app own reading of the comments above._'
+    ),
+  ];
+  const questions = detectUnansweredQuestions(comments, '2026-12-13T12:00:00Z');
+  assert.equal(questions.length, 1);
+  assert.equal(questions[0].commentId, '1');
 });

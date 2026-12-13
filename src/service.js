@@ -55,15 +55,16 @@ export async function recordDecision({ issueKey, text, author, commentId, source
 }
 
 // The issue keeps its own copy of the trail: a structured comment that names the
-// app and the record, worded so the decision detector does not re-read it as a
-// brand new decision.
+// app and the record. The closing line carries APP_COMMENT_MARKERS, which the
+// detector uses to skip the app's own comments, so a recorded decision is never
+// read back as a new unrecorded one.
 function recordedCommentBody(entry) {
   const when = String(entry.recordedAt).slice(0, 10);
   const source = entry.sourceCommentId ? ' (from an earlier comment on this issue)' : '';
   return (
     'Trailmark recorded this on ' + when + source + ':\n\n' +
     '> ' + entry.text.replace(/\n/g, '\n> ') + '\n\n' +
-    '_Recorded by Trailmark. This copy stays on the issue even if the app is removed._'
+    '_Posted by Trailmark. This copy stays on the issue even if the app is removed._'
   );
 }
 

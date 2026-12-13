@@ -6,6 +6,21 @@ import { adfToText, normalizeWhitespace, splitSentences, hashText, truncate, day
 export const DECISION_THRESHOLD = 2;
 
 /**
+ * Phrases that only appear in comments Trailmark itself posts. The app writes a
+ * copy of every recorded decision (and of a posted brief) back onto the issue, so
+ * its own output must never be read back as a brand new decision or question.
+ * "Recorded by Trailmark" is kept for comments written before "Posted by Trailmark"
+ * became the signature.
+ */
+export const APP_COMMENT_MARKERS = ['Posted by Trailmark', 'Recorded by Trailmark'];
+
+/** True for a comment Trailmark wrote itself. */
+export function isAppComment(text) {
+  if (typeof text !== 'string' || !text) return false;
+  return APP_COMMENT_MARKERS.some((marker) => text.indexOf(marker) !== -1);
+}
+
+/**
  * Phrases that signal a decision was made. Weights let one explicit
  * "Decision:" label outrank a softer "we will use ..." in the same thread.
  */
@@ -71,6 +86,7 @@ export function detectDecisions(comments) {
   for (const comment of comments || []) {
     const text = commentText(comment);
     if (!text) continue;
+    if (isAppComment(text)) continue;
     const found = findDecision(text);
     if (!found.isDecision) continue;
     out.push({
@@ -160,7 +176,8 @@ export function detectUnansweredQuestions(comments, nowIso, limit = 4) {
   const out = [];
   list.forEach((comment, index) => {
     const text = commentText(comment);
-    if (!text || !/\?\s*["')\]]?\s*$/.test(text)) return;
+    if (!text || isAppComment(text)) return;
+    if (!/\?\s*["')\]]?\s*$/.test(text)) return;
     const authorId = comment.author && comment.author.accountId;
     const answered = list
       .slice(index + 1)
@@ -192,6 +209,7 @@ export function rankPeople(comments, decisions, limit = 3) {
     return row;
   };
   for (const comment of comments || []) {
+    if (isAppComment(commentText(comment))) continue;
     const row = touch(comment.author && comment.author.accountId, comment.author && comment.author.displayName);
     if (!row) continue;
     row.comments += 1;

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Trailmark: the decision trail for Jira.",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "dependencies": {
     "@forge/api": "^8.6.0",

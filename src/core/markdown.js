@@ -55,5 +55,9 @@ export function briefToMarkdown(brief) {
       lines.push('* ' + p.name + ' - ' + p.decisions + ' decision(s), ' + p.comments + ' comment(s)');
     }
   }
+  // Posted briefs quote decision text, so they carry the same signature as the
+  // recorded-decision comments: the detector skips anything Trailmark wrote.
+  lines.push('');
+  lines.push('_Posted by Trailmark. This brief is the app\'s own reading of the comments above._');
   return lines.join('\n');
 }
