@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Trailmark: the decision trail for Jira.",
+  "engines": {
+    "node": ">=22.23.4"
+  },
   "scripts": {
     "test": "node --test"
   },
