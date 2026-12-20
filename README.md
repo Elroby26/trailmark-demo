@@ -99,5 +99,5 @@ test/                        node:test suite for the analysis engine
 npm test
 ```
 
-19 tests over the analysis engine: marker detection, false-positive guards, drift comparisons in
+23 tests over the analysis engine: marker detection, false-positive guards, drift comparisons in
 both directions, question detection, ranking, brief assembly and the Markdown export.
